@@ -41,6 +41,28 @@ const request = async (url, options = {}, ms = 70_000) => {
 
 
 let meetClient = null;
+let currentCode = null;
+
+// What a participant gets when they accept Meet's invitation. Without a side panel URL, Meet has
+// nothing to open for them, so the invitation does nothing. The code lets their panel go straight
+// to this meeting without looking it up.
+const startingState = () => ({
+  sidePanelUrl: `${location.origin}/meet/panel`,
+  ...(currentCode ? { additionalData: JSON.stringify({ engage: currentCode }) } : {}),
+});
+const inviteCall = (client) => client.startActivity(startingState());
+
+// The code the host's invitation carried, if this panel was opened by accepting one.
+const invitedCode = async (client) => {
+  try {
+    const wait = new Promise((resolve) => setTimeout(() => resolve(null), 3000));
+    const state = await Promise.race([client.getActivityStartingState?.(), wait]);
+    const code = state?.additionalData ? JSON.parse(state.additionalData).engage : null;
+    return typeof code === 'string' && /^[\w-]{1,40}$/.test(code) ? code : null;
+  } catch {
+    return null;
+  }
+};
 
 async function connectToMeet() {
   // Open the Meet session first thing: Meet marks an add-on as unresponsive if it does not.
@@ -62,8 +84,8 @@ async function connectToMeet() {
     return fail('Open Engage from Google Meet™', 'This panel only works inside a Google Meet™ call. In Meet, choose Activities, then Engage.');
   }
   meetClient = client;
-  const info = await client.getMeetingInfo();
-  return { client, key: linkKey(info.meetingId), meetingCode: info.meetingCode };
+  const [info, invited] = await Promise.all([client.getMeetingInfo(), invitedCode(client)]);
+  return { client, key: linkKey(info.meetingId), meetingCode: info.meetingCode, invited };
 }
 
 const lookup = async (key) => {
@@ -73,12 +95,13 @@ const lookup = async (key) => {
 
 // The host tools open in this same panel as the full host view (with its tools menu).
 // The panel page itself stays loaded, so Meet keeps seeing a live add-on.
-const openFrame = (url) => {
+const openFrame = (url, target) => {
+  currentCode = target;
   $('#app-frame').src = url;
   show('state-app');
 };
-const goHost = (target, token) => openFrame(`/h/${target}?embed=1#t=${encodeURIComponent(token)}`);
-const goAttendee = (target) => openFrame(`/j/${target}?embed=1`);
+const goHost = (target, token) => openFrame(`/h/${target}?embed=1#t=${encodeURIComponent(token)}`, target);
+const goAttendee = (target) => openFrame(`/j/${target}?embed=1`, target);
 
 // The host and participant views run in the frame and ask this page to talk to Meet for them.
 window.addEventListener('message', async (event) => {
@@ -89,7 +112,7 @@ window.addEventListener('message', async (event) => {
   if (msg.op === 'hello') return reply({ ok: true, ready: Boolean(meetClient) });
   if (msg.op === 'startActivity' && meetClient) {
     try {
-      await meetClient.startActivity();
+      await inviteCall(meetClient);
       return reply({ ok: true });
     } catch (error) {
       return reply({ ok: false, error: error?.message || error?.errorType || 'unknown reason' });
@@ -99,6 +122,11 @@ window.addEventListener('message', async (event) => {
 });
 
 async function route(ctx) {
+  // Accepted the host's invitation: open that meeting, even if the lookup by Meet id would miss.
+  if (ctx.invited) {
+    const token = getPanelToken(ctx.invited);
+    return token ? goHost(ctx.invited, token) : goAttendee(ctx.invited);
+  }
   const found = await lookup(ctx.key);
   if (found) {
     const token = getPanelToken(found.code);
@@ -150,8 +178,9 @@ async function route(ctx) {
     if (!res.ok) return failStart(body.error ?? 'Could not start Engage.');
     err.hidden = true;
     setPanelToken(body.code, body.hostToken);
+    currentCode = body.code;
     // Ask Meet to invite the call before leaving this page; the SDK session lives here.
-    try { await ctx.client.startActivity(); } catch { /* the host view offers the invite again */ }
+    try { await inviteCall(ctx.client); } catch { /* the host view offers the invite again */ }
     goHost(body.code, body.hostToken);
   });
 }

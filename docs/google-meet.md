@@ -35,7 +35,7 @@ The host console (`/h/CODE`) and every other page still refuse to be framed.
 
 ## Known limits and things to check in a real call
 
-- **Not tested in real Meet.** In particular: whether Google's SDK loads under Engage's security headers, whether `startActivity()` with no arguments invites the call as intended, and how the panel behaves on a phone.
+- **Not tested in real Meet.** In particular: whether Google's SDK loads under Engage's security headers, and how the panel behaves on a phone.
 - **Storage inside the panel.** Browsers store data for an embedded page separately from the same site opened in its own tab. People may be asked for their name once in the panel and again in a normal tab. A host's private link carries the token to the full console.
 - **Host key is per tab.** The panel keeps the host key in the browser tab (not shared browser storage), so a second Google account in the same browser does not get host controls. The cost: if the host closes that tab, the panel shows the attendee view. Use **Open the full console** (or its link) to keep host control.
 - **Who can see the add-on.** An add-on installed from the Cloud console is installed for the developer's own account only. Other people only see Engage in Activities once it is installed for them or published to their organisation. Everyone can still use the normal join link.
@@ -54,7 +54,9 @@ When the host launches a poll, pulse, recall check, word cloud or opens the floo
 
 ## Why the panel is a shell (fix for "The add-on stopped responding")
 
-Meet keeps an add-on alive only while the page it loaded in the side panel holds a live SDK session. The panel page (`/meet/panel`) therefore opens that session first thing, with the Cloud project number inlined into the HTML by the server (no config request before the handshake), and never navigates away. The host view (`/h/CODE?embed=1`) and participant view (`/j/CODE?embed=1`) run in a full-size frame inside it. The host view asks the shell to call `startActivity()` over `postMessage` (same-origin checked), so invitations and launch notifications keep working. A sleeping free-tier server still makes the first load slow; the Starter plan removes that.
+Meet keeps an add-on alive only while the page it loaded in the side panel holds a live SDK session. The panel page (`/meet/panel`) therefore opens that session first thing, with the Cloud project number inlined into the HTML by the server (no config request before the handshake), and never navigates away. The host view (`/h/CODE?embed=1`) and participant view (`/j/CODE?embed=1`) run in a full-size frame inside it. The host view asks the shell to call `startActivity()` over `postMessage` (same-origin checked), so invitations and launch notifications keep working.
+
+Every `startActivity()` call passes a starting state: `sidePanelUrl` (`/meet/panel` on this origin) and `additionalData` holding the Engage meeting code. Without `sidePanelUrl`, Meet has nothing to open for participants who accept the invitation, and their side panel stays empty. That was the bug found after the first Marketplace release. A panel opened from an accepted invitation reads the code with `getActivityStartingState()` and opens that meeting directly; otherwise it looks the meeting up by Meet's meeting id as before. A sleeping free-tier server still makes the first load slow; the Starter plan removes that.
 
 ## Meetings nobody ended
 
