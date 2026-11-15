@@ -1,6 +1,20 @@
 # Instagram Reel
 
-`engage-reel.mp4`: 1080×1920, 30 fps, 27.9 s, H.264 and AAC, with captions and a synthesized music track (`music_r.py`, so no licensing questions). Also fits YouTube Shorts and a vertical LinkedIn video. `cover.jpg` is the cover frame.
+1080×1920, 30 fps, 27.9 s, H.264, with captions. Three versions:
+
+| File | Audio | Use |
+|---|---|---|
+| `engage-reel.mp4` | Soft electric piano and warm pads, no drums | Default for Instagram, YouTube Shorts and LinkedIn |
+| `engage-reel-ambient.mp4` | Pads and very sparse notes, even calmer | If the piano is still too busy |
+| `engage-reel-no-music.mp4` | None | Upload to Instagram and add a trending song inside the app (see below) |
+
+`cover.jpg` is the cover frame.
+
+## Music and copyright
+
+Both tracks are generated from scratch by `music_soft.py`: no samples, no recordings, no existing melody, so there's nothing to claim. A plain chord loop (I–vi–IV–V) isn't something anyone owns.
+
+Trending songs are different: they're copyrighted. Don't download one and bake it into a file, because YouTube and LinkedIn will mute or claim it. To use a trending track on Instagram, upload `engage-reel-no-music.mp4` and pick the song from Instagram's own audio picker, which is licensed for use inside Instagram. Business accounts may see a smaller library, and the song only plays there. Don't reuse that exported file on other platforms.
 
 Every Engage screen is the real app (scaled 2×) running a live meeting. Nothing is mocked or AI-generated.
 
@@ -25,4 +39,4 @@ Every Engage screen is the real app (scaled 2×) running a live meeting. Nothing
 
 ## Re-recording
 
-Run the app locally (`PORT=3100 ENGAGE_SAMPLE_MS=2000 node server/index.js`), then `node recordR.mjs raw.mp4` (needs Playwright and ffmpeg; fix the import path at the top). Cut with `cutR.txt` (a list of segments), then add music with `python3 music_r.py music.wav <seconds> 108`. The quiet-list beat needs 3 minutes of real inactivity. The script waits that out and pauses the recording while it does.
+Run the app locally (`PORT=3100 ENGAGE_SAMPLE_MS=2000 node server/index.js`), then `node recordR.mjs raw.mp4` (needs Playwright and ffmpeg; fix the import path at the top). Cut with `cutR.txt` (a list of segments), then add music with `python3 music_soft.py music.wav <seconds> piano 72` (or `ambient 66`) and mix it in at about -21 LUFS. The quiet-list beat needs 3 minutes of real inactivity. The script waits that out and pauses the recording while it does.
