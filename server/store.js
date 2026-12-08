@@ -174,7 +174,15 @@ export const openSqliteStore = async (file) => {
 export const openPostgresStore = async (connectionString) => {
   const { default: pg } = await import('pg');
   const ssl = /localhost|127\.0\.0\.1|sslmode=disable/.test(connectionString) ? false : { rejectUnauthorized: false };
-  const pool = new pg.Pool({ connectionString, ssl, max: 4 });
+  const pool = new pg.Pool({
+    connectionString,
+    ssl,
+    max: 4,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 10000,
+    keepAlive: true,
+  });
+  pool.on('error', (error) => console.error('Postgres pool idle-client error (connection replaced):', error.message));
   await pool.query(`
     CREATE TABLE IF NOT EXISTS engage_meetings (
       code TEXT PRIMARY KEY, owner_id TEXT, data JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
